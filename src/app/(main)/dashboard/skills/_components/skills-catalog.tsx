@@ -6,6 +6,7 @@ import { Check, ChevronDown, Plus, X } from "lucide-react";
 
 import { Button } from "@/components/ui/button";
 import { Card, CardContent } from "@/components/ui/card";
+import { Checkbox } from "@/components/ui/checkbox";
 import { Input } from "@/components/ui/input";
 import { installCommand, languages, type ProjectType, projectTypes, type SkillCategory, skills } from "@/data/skills";
 import { cn } from "@/lib/utils";
@@ -19,7 +20,12 @@ const recommendedIds = (type: ProjectType) => new Set(type.options.filter((o) =>
 const CATEGORY_ORDER: SkillCategory[] = ["Frontend", "Animation", "Web3", "Backend", "Testing", "DevOps"];
 
 const INTENTS = [
-  { id: "landing", label: "Landing Page", desc: "Website marketing / company profile", types: ["frontend-landing"] },
+  {
+    id: "landing",
+    label: "Landing Page",
+    desc: "Website marketing — Next.js atau Astro",
+    types: ["frontend-landing", "frontend-landing-astro"],
+  },
   { id: "dapp", label: "dApp", desc: "Frontend web3 dengan wallet", types: ["frontend-dapp"] },
   { id: "backoffice", label: "Backoffice", desc: "Admin panel / dashboard internal", types: ["frontend-backoffice"] },
   {
@@ -93,6 +99,7 @@ export function SkillsCatalog() {
   const [monorepo, setMonorepo] = useState(false);
   const [rootInstall, setRootInstall] = useState(false);
   const [showTarget, setShowTarget] = useState(false);
+  const [withMonorepoSkill, setWithMonorepoSkill] = useState(true);
   const [apps, setApps] = useState<AppTarget[]>(() => [newTarget(1)]);
   const [activeKey, setActiveKey] = useState(1);
   const nextKey = useRef(2);
@@ -134,11 +141,15 @@ export function SkillsCatalog() {
     if (key === activeKey) setActiveKey(remaining[0].key);
   };
 
+  const monorepoExtra = monorepo && withMonorepoSkill ? ["monorepo-turborepo"] : [];
   const commands: { label?: string; cmd: string }[] = !monorepo
     ? [{ cmd: installCommand(skillsOf(active)) }]
     : rootInstall
-      ? [{ cmd: installCommand([...new Set(apps.flatMap(skillsOf))]) }]
-      : apps.map((a) => ({ label: a.dir, cmd: installCommand(skillsOf(a), a.dir.trim() || undefined) }));
+      ? [{ cmd: installCommand([...new Set([...monorepoExtra, ...apps.flatMap(skillsOf)])]) }]
+      : [
+          ...(monorepoExtra.length ? [{ label: "root", cmd: installCommand(monorepoExtra) }] : []),
+          ...apps.map((a) => ({ label: a.dir, cmd: installCommand(skillsOf(a), a.dir.trim() || undefined) })),
+        ];
 
   const groups = CATEGORY_ORDER.map((category) => ({
     category,
@@ -179,6 +190,8 @@ export function SkillsCatalog() {
             <span className="text-muted-foreground text-xs">Framework:</span>
             {frameworkTypes.map((t) => {
               const base = skillById.get(t.baseSkill);
+              const label = t.framework?.label ?? base?.name ?? t.name;
+              const icon = t.framework?.icon ?? base?.icon;
               const lang = languageById.get(t.language);
               return (
                 <button
@@ -191,8 +204,8 @@ export function SkillsCatalog() {
                     t.id === activeType.id && "border-primary bg-primary/5",
                   )}
                 >
-                  <TechIcon slug={base?.icon} name={base?.name ?? t.name} size="size-6" />
-                  {base?.name ?? t.name}
+                  <TechIcon slug={icon} name={label} size="size-6" />
+                  {label}
                   <span className="text-muted-foreground text-xs">{lang?.name}</span>
                 </button>
               );
@@ -354,6 +367,14 @@ export function SkillsCatalog() {
                         aria-label="Folder app aktif"
                       />
                     )}
+                    <div className="flex w-full items-center gap-2 text-xs">
+                      <Checkbox
+                        id="mono-skill"
+                        checked={withMonorepoSkill}
+                        onCheckedChange={(v) => setWithMonorepoSkill(v === true)}
+                      />
+                      <label htmlFor="mono-skill">Tambah skill monorepo (Turborepo/workspace) di root</label>
+                    </div>
                     <p className="w-full text-muted-foreground text-xs">
                       App yang di-highlight adalah yang sedang kamu edit di langkah 1–2. Tiap app boleh beda bahasa.
                     </p>

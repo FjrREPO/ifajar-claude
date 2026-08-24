@@ -20,6 +20,7 @@ export interface ProjectType {
   description: string;
   language: string;
   baseSkill: string;
+  framework?: { label: string; icon?: string }; // label chip framework; fallback: nama base skill
   options: { id: string; recommended: boolean }[];
 }
 
@@ -42,6 +43,13 @@ export const skills: Skill[] = [
     description: "Landing page: Next.js static-first, section composition, struktur folder marketing site.",
     category: "Frontend",
     icon: "nextdotjs",
+  },
+  {
+    id: "frontend-astro",
+    name: "Astro",
+    description: "Landing Astro: islands, zero-JS default, content collections, astro:assets.",
+    category: "Frontend",
+    icon: "astro",
   },
   {
     id: "frontend-dapp",
@@ -517,6 +525,13 @@ export const skills: Skill[] = [
 
   // DevOps
   {
+    id: "monorepo-turborepo",
+    name: "Monorepo (Turborepo)",
+    description: "Pipeline turbo.json, cache & outputs, shared packages, aturan dependency workspace.",
+    category: "DevOps",
+    icon: "turborepo",
+  },
+  {
     id: "docker",
     name: "Docker",
     description: "Multi-stage build, compose untuk dev, image slim production.",
@@ -560,6 +575,7 @@ export const projectTypes: ProjectType[] = [
     description: "Landing page marketing — static-first, SEO dan animasi jadi prioritas.",
     language: "typescript",
     baseSkill: "frontend-landing",
+    framework: { label: "Next.js", icon: "nextdotjs" },
     options: [
       { id: "tailwind-conventions", recommended: true },
       { id: "gsap-animation", recommended: true },
@@ -579,6 +595,28 @@ export const projectTypes: ProjectType[] = [
       { id: "accessibility", recommended: false },
       { id: "ai-sdk", recommended: false },
       { id: "testing-e2e", recommended: false },
+      { id: "deploy-vercel", recommended: false },
+    ],
+  },
+  {
+    id: "frontend-landing-astro",
+    name: "Landing (Astro)",
+    description: "Landing page dengan Astro — zero-JS default, island hanya untuk bagian interaktif.",
+    language: "typescript",
+    baseSkill: "frontend-astro",
+    framework: { label: "Astro", icon: "astro" },
+    options: [
+      { id: "tailwind-conventions", recommended: true },
+      { id: "gsap-animation", recommended: true },
+      { id: "cms-sanity", recommended: false },
+      { id: "lenis-scroll", recommended: false },
+      { id: "threejs", recommended: false },
+      { id: "analytics-ga4", recommended: false },
+      { id: "posthog", recommended: false },
+      { id: "email-resend", recommended: false },
+      { id: "whatsapp-integration", recommended: false },
+      { id: "accessibility", recommended: false },
+      { id: "ci-github-actions", recommended: false },
       { id: "deploy-vercel", recommended: false },
     ],
   },
