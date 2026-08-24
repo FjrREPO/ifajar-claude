@@ -13,7 +13,8 @@ export interface Preset {
   skills: { id: string; recommended: boolean }[];
 }
 
-export const installCommand = (...ids: string[]) => `npx claude-skills add ${ids.join(" ")}`;
+export const installCommand = (ids: string[], dir?: string) =>
+  `npx claude-skills add ${ids.join(" ")}${dir ? ` --dir ${dir}` : ""}`;
 
 export const skills: Skill[] = [
   {

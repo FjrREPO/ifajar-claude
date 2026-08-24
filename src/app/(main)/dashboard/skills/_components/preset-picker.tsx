@@ -6,6 +6,7 @@ import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
 import { Card, CardContent, CardDescription, CardFooter, CardHeader, CardTitle } from "@/components/ui/card";
 import { Checkbox } from "@/components/ui/checkbox";
+import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
 import { installCommand, type Preset, presets, skills } from "@/data/skills";
 
@@ -17,6 +18,8 @@ const recommendedIds = (preset: Preset) => new Set(preset.skills.filter((s) => s
 export function PresetPicker() {
   const [preset, setPreset] = useState(presets[0]);
   const [checked, setChecked] = useState(() => recommendedIds(presets[0]));
+  const [monorepo, setMonorepo] = useState(false);
+  const [dir, setDir] = useState("apps/web");
 
   const selectPreset = (p: Preset) => {
     setPreset(p);
@@ -33,6 +36,7 @@ export function PresetPicker() {
   };
 
   const selected = preset.skills.map((s) => s.id).filter((id) => checked.has(id));
+  const targetDir = monorepo ? dir.trim() || undefined : undefined;
 
   return (
     <Card>
@@ -72,10 +76,32 @@ export function PresetPicker() {
             </Label>
           );
         })}
+        <div className="flex flex-wrap items-center gap-2 border-t pt-3">
+          <Button size="sm" variant={monorepo ? "outline" : "default"} onClick={() => setMonorepo(false)}>
+            Single repo
+          </Button>
+          <Button size="sm" variant={monorepo ? "default" : "outline"} onClick={() => setMonorepo(true)}>
+            Monorepo
+          </Button>
+          {monorepo && (
+            <Input
+              value={dir}
+              onChange={(e) => setDir(e.target.value)}
+              placeholder="apps/web"
+              className="h-8 w-40 font-mono text-xs"
+              aria-label="Target package directory"
+            />
+          )}
+          <p className="text-muted-foreground w-full text-xs">
+            {monorepo
+              ? `Skill ditulis ke ${targetDir ?? "<dir>"}/.claude/skills/ — hanya aktif untuk package itu.`
+              : "Skill ditulis ke .claude/skills/ di root project."}
+          </p>
+        </div>
       </CardContent>
       <CardFooter>
         {selected.length > 0 ? (
-          <CopyCommand command={installCommand(...selected)} />
+          <CopyCommand command={installCommand(selected, targetDir)} />
         ) : (
           <p className="text-muted-foreground text-sm">Centang minimal satu skill untuk dapat perintah install.</p>
         )}

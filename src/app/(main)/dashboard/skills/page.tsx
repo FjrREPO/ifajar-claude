@@ -33,7 +33,7 @@ export default function Page() {
               ))}
             </CardContent>
             <CardFooter>
-              <CopyCommand command={installCommand(skill.id)} />
+              <CopyCommand command={installCommand([skill.id])} />
             </CardFooter>
           </Card>
         ))}
