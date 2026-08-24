@@ -1,0 +1,63 @@
+name: Deploy
+
+on:
+  push:
+    branches: [master]
+  workflow_dispatch:
+
+concurrency:
+  group: deploy
+  cancel-in-progress: true
+
+jobs:
+  deploy:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+          cache: npm
+
+      - run: npm ci
+
+      - run: npm run build
+
+      - name: Bundle standalone output
+        run: |
+          cp -r .next/static .next/standalone/.next/static
+          cp -r public .next/standalone/public
+          tar czf app.tar.gz -C .next/standalone .
+
+      - name: Setup SSH
+        run: |
+          mkdir -p ~/.ssh
+          echo "${{ secrets.VPS_SSH_KEY }}" > ~/.ssh/deploy_key
+          chmod 600 ~/.ssh/deploy_key
+          ssh-keyscan -H "${{ secrets.VPS_HOST }}" >> ~/.ssh/known_hosts 2>/dev/null
+
+      - name: Upload bundle
+        run: scp -i ~/.ssh/deploy_key app.tar.gz "${{ secrets.VPS_USER }}@${{ secrets.VPS_HOST }}:/tmp/ifajar-claude.tar.gz"
+
+      - name: Deploy and restart
+        run: |
+          ssh -i ~/.ssh/deploy_key "${{ secrets.VPS_USER }}@${{ secrets.VPS_HOST }}" bash -s <<'EOF'
+          set -e
+          APP=~/apps/ifajar-claude
+          rm -rf "$APP.new" && mkdir -p "$APP.new"
+          tar xzf /tmp/ifajar-claude.tar.gz -C "$APP.new"
+          rm -f /tmp/ifajar-claude.tar.gz
+          rm -rf "$APP.old"
+          [ -d "$APP" ] && mv "$APP" "$APP.old"
+          mv "$APP.new" "$APP"
+          export PORT=3005 HOSTNAME=127.0.0.1 NODE_ENV=production
+          if pm2 describe ifajar-claude >/dev/null 2>&1; then
+            pm2 restart ifajar-claude --update-env
+          else
+            cd "$APP" && pm2 start server.js --name ifajar-claude
+          fi
+          pm2 save
+          sleep 2
+          curl -sf -o /dev/null http://127.0.0.1:3005/dashboard/skills && echo "Deploy OK"
+          EOF
