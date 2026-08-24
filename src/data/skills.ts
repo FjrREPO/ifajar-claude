@@ -8,16 +8,31 @@ export interface Skill {
   icon?: string; // slug simple-icons; tanpa icon → fallback huruf
 }
 
+export interface Language {
+  id: string;
+  name: string;
+  icon?: string;
+}
+
 export interface ProjectType {
   id: string;
   name: string;
   description: string;
+  language: string;
   baseSkill: string;
   options: { id: string; recommended: boolean }[];
 }
 
 export const installCommand = (ids: string[], dir?: string) =>
-  `npx claude-skills add ${ids.join(" ")}${dir ? ` --dir ${dir}` : ""}`;
+  `npx create-claude-skills add ${ids.join(" ")}${dir ? ` --dir ${dir}` : ""}`;
+
+export const languages: Language[] = [
+  { id: "typescript", name: "TypeScript", icon: "typescript" },
+  { id: "go", name: "Go", icon: "go" },
+  { id: "php", name: "PHP", icon: "php" },
+  { id: "python", name: "Python", icon: "python" },
+  { id: "solidity", name: "Solidity", icon: "solidity" },
+];
 
 export const skills: Skill[] = [
   // base skills per jenis project
@@ -44,10 +59,38 @@ export const skills: Skill[] = [
   },
   {
     id: "nestjs-backend",
-    name: "NestJS Backend",
+    name: "NestJS",
     description: "Struktur module/controller/service, DTO + validasi, interceptor & guard.",
     category: "Backend",
     icon: "nestjs",
+  },
+  {
+    id: "backend-express",
+    name: "Express",
+    description: "Express + TS: struktur route/controller/service, middleware, error handling terpusat.",
+    category: "Backend",
+    icon: "express",
+  },
+  {
+    id: "backend-go",
+    name: "Go Service",
+    description: "Layout cmd/internal, error wrapping, context, slog, graceful shutdown.",
+    category: "Backend",
+    icon: "go",
+  },
+  {
+    id: "backend-laravel",
+    name: "Laravel",
+    description: "Konvensi Laravel: Form Request, Eloquent anti N+1, API Resource, queue.",
+    category: "Backend",
+    icon: "laravel",
+  },
+  {
+    id: "backend-fastapi",
+    name: "FastAPI",
+    description: "Struktur router/service/schema, Pydantic, Depends, async yang benar.",
+    category: "Backend",
+    icon: "fastapi",
   },
   {
     id: "smart-contract",
@@ -128,6 +171,12 @@ export const skills: Skill[] = [
     icon: "auth0",
   },
   {
+    id: "nextauth",
+    name: "Auth.js",
+    description: "NextAuth: provider OAuth, session strategy, callbacks, proteksi route.",
+    category: "Frontend",
+  },
+  {
     id: "dashboard-charts",
     name: "Charts",
     description: "Pola chart recharts: format angka/rupiah, responsive, warna tema.",
@@ -167,6 +216,26 @@ export const skills: Skill[] = [
     description: "Email transaksional & newsletter: react-email template, domain setup.",
     category: "Frontend",
     icon: "resend",
+  },
+  {
+    id: "ai-sdk",
+    name: "AI SDK",
+    description: "Fitur AI/chatbot: streaming, tool calls, API key aman di server.",
+    category: "Frontend",
+    icon: "vercel",
+  },
+  {
+    id: "accessibility",
+    name: "Accessibility",
+    description: "HTML semantik, keyboard support, kontras, ARIA dasar.",
+    category: "Frontend",
+  },
+  {
+    id: "livewire",
+    name: "Livewire",
+    description: "UI reaktif Laravel: komponen, wire:model, pagination, keamanan state.",
+    category: "Frontend",
+    icon: "livewire",
   },
 
   // Animation
@@ -244,6 +313,27 @@ export const skills: Skill[] = [
     name: "Hardhat",
     description: "Alternatif Foundry: task, plugin, deploy & verify workflow.",
     category: "Web3",
+  },
+  {
+    id: "account-abstraction",
+    name: "Account Abstraction",
+    description: "ERC-4337: smart account, paymaster gasless, session key.",
+    category: "Web3",
+    icon: "ethereum",
+  },
+  {
+    id: "nft-erc721",
+    name: "NFT (ERC-721)",
+    description: "Mint site, metadata IPFS, allowlist Merkle, royalti ERC-2981.",
+    category: "Web3",
+    icon: "opensea",
+  },
+  {
+    id: "ipfs-storage",
+    name: "IPFS",
+    description: "Pinning service, CID vs gateway URL, struktur folder NFT.",
+    category: "Web3",
+    icon: "ipfs",
   },
 
   // Backend
@@ -323,6 +413,78 @@ export const skills: Skill[] = [
     category: "Backend",
     icon: "graphql",
   },
+  {
+    id: "supabase",
+    name: "Supabase",
+    description: "RLS wajib, anon vs service key, migration, auth SSR.",
+    category: "Backend",
+    icon: "supabase",
+  },
+  {
+    id: "trpc",
+    name: "tRPC",
+    description: "Router per domain, protectedProcedure, integrasi TanStack Query.",
+    category: "Backend",
+    icon: "trpc",
+  },
+  {
+    id: "payments-midtrans",
+    name: "Midtrans",
+    description: "Snap, webhook signature, status settlement/expire, rekonsiliasi.",
+    category: "Backend",
+  },
+  {
+    id: "payments-xendit",
+    name: "Xendit",
+    description: "Invoice API, callback token, idempotent webhook, disbursement.",
+    category: "Backend",
+  },
+  {
+    id: "whatsapp-integration",
+    name: "WhatsApp",
+    description: "wa.me click-to-chat untuk CTA; Business API untuk notifikasi template.",
+    category: "Backend",
+    icon: "whatsapp",
+  },
+  {
+    id: "cron-jobs",
+    name: "Cron Jobs",
+    description: "Idempotency, lock multi-instance, timezone WIB, monitoring.",
+    category: "Backend",
+  },
+  {
+    id: "gorm",
+    name: "GORM",
+    description: "Model & tag eksplisit, transaction, jebakan zero value & soft delete.",
+    category: "Backend",
+  },
+  {
+    id: "sqlc",
+    name: "sqlc",
+    description: "SQL-first typesafe Go: anotasi query, migration, Querier untuk tx.",
+    category: "Backend",
+  },
+  {
+    id: "filament",
+    name: "Filament",
+    description: "Admin panel Laravel: Resource, Policy, table & form schema.",
+    category: "Backend",
+    icon: "filament",
+  },
+  {
+    id: "sqlalchemy",
+    name: "SQLAlchemy",
+    description: "Gaya 2.0, session per request, selectinload, Alembic.",
+    category: "Backend",
+    icon: "sqlalchemy",
+  },
+  {
+    id: "celery",
+    name: "Celery",
+    description: "Task idempotent, retry backoff, beat schedule, queue terpisah.",
+    category: "Backend",
+    icon: "celery",
+  },
 
   // Testing
   {
@@ -345,6 +507,13 @@ export const skills: Skill[] = [
     category: "Testing",
     icon: "storybook",
   },
+  {
+    id: "vitest-unit",
+    name: "Vitest",
+    description: "Unit & component test: struktur, mocking secukupnya, fake timers.",
+    category: "Testing",
+    icon: "vitest",
+  },
 
   // DevOps
   {
@@ -357,9 +526,30 @@ export const skills: Skill[] = [
   {
     id: "deploy-vercel",
     name: "Vercel",
-    description: "Env per environment, preview deploy, cron & edge config.",
+    description: "Env per environment, preview deploy, cron & region sin1.",
     category: "DevOps",
     icon: "vercel",
+  },
+  {
+    id: "deploy-vps",
+    name: "Deploy VPS",
+    description: "Nginx + TLS, deploy via CI, backup teruji, hardening dasar.",
+    category: "DevOps",
+    icon: "nginx",
+  },
+  {
+    id: "monitoring-sentry",
+    name: "Sentry",
+    description: "Error tracking: source maps, sampling, alert hygiene.",
+    category: "DevOps",
+    icon: "sentry",
+  },
+  {
+    id: "ci-github-actions",
+    name: "GitHub Actions",
+    description: "Pipeline lint/test/build, caching, secrets, concurrency.",
+    category: "DevOps",
+    icon: "githubactions",
   },
 ];
 
@@ -368,6 +558,7 @@ export const projectTypes: ProjectType[] = [
     id: "frontend-landing",
     name: "Frontend Landing",
     description: "Landing page marketing — static-first, SEO dan animasi jadi prioritas.",
+    language: "typescript",
     baseSkill: "frontend-landing",
     options: [
       { id: "tailwind-conventions", recommended: true },
@@ -384,6 +575,9 @@ export const projectTypes: ProjectType[] = [
       { id: "posthog", recommended: false },
       { id: "cms-sanity", recommended: false },
       { id: "email-resend", recommended: false },
+      { id: "whatsapp-integration", recommended: false },
+      { id: "accessibility", recommended: false },
+      { id: "ai-sdk", recommended: false },
       { id: "testing-e2e", recommended: false },
       { id: "deploy-vercel", recommended: false },
     ],
@@ -392,6 +586,7 @@ export const projectTypes: ProjectType[] = [
     id: "frontend-dapp",
     name: "Frontend dApp",
     description: "Frontend web3 — wallet dan UX on-chain jadi prioritas.",
+    language: "typescript",
     baseSkill: "frontend-dapp",
     options: [
       { id: "wallet-integration", recommended: true },
@@ -403,8 +598,13 @@ export const projectTypes: ProjectType[] = [
       { id: "gsap-animation", recommended: false },
       { id: "framer-motion", recommended: false },
       { id: "indexer-thegraph", recommended: false },
+      { id: "account-abstraction", recommended: false },
+      { id: "nft-erc721", recommended: false },
+      { id: "ipfs-storage", recommended: false },
       { id: "i18n", recommended: false },
       { id: "web-performance", recommended: false },
+      { id: "accessibility", recommended: false },
+      { id: "monitoring-sentry", recommended: false },
       { id: "testing-e2e", recommended: false },
       { id: "deploy-vercel", recommended: false },
     ],
@@ -413,6 +613,7 @@ export const projectTypes: ProjectType[] = [
     id: "frontend-backoffice",
     name: "Frontend Backoffice",
     description: "Admin panel — tabel data, form, dan proteksi akses jadi prioritas.",
+    language: "typescript",
     baseSkill: "frontend-backoffice",
     options: [
       { id: "shadcn-ui", recommended: true },
@@ -420,20 +621,28 @@ export const projectTypes: ProjectType[] = [
       { id: "auth-guard", recommended: true },
       { id: "form-handling", recommended: true },
       { id: "tailwind-conventions", recommended: true },
+      { id: "nextauth", recommended: false },
+      { id: "trpc", recommended: false },
+      { id: "supabase", recommended: false },
       { id: "react-query", recommended: false },
       { id: "zustand", recommended: false },
       { id: "dashboard-charts", recommended: false },
       { id: "file-upload", recommended: false },
       { id: "i18n", recommended: false },
+      { id: "accessibility", recommended: false },
+      { id: "monitoring-sentry", recommended: false },
       { id: "storybook", recommended: false },
+      { id: "vitest-unit", recommended: false },
       { id: "testing-e2e", recommended: false },
+      { id: "ci-github-actions", recommended: false },
       { id: "deploy-vercel", recommended: false },
     ],
   },
   {
     id: "backend-nestjs",
     name: "Backend NestJS",
-    description: "API backend — struktur module, database, dan auth jadi prioritas.",
+    description: "API backend NestJS — struktur module, database, dan auth jadi prioritas.",
+    language: "typescript",
     baseSkill: "nestjs-backend",
     options: [
       { id: "prisma-conventions", recommended: true },
@@ -447,22 +656,117 @@ export const projectTypes: ProjectType[] = [
       { id: "redis-cache", recommended: false },
       { id: "websocket", recommended: false },
       { id: "graphql", recommended: false },
+      { id: "payments-midtrans", recommended: false },
+      { id: "payments-xendit", recommended: false },
+      { id: "whatsapp-integration", recommended: false },
+      { id: "cron-jobs", recommended: false },
+      { id: "monitoring-sentry", recommended: false },
       { id: "testing-backend", recommended: false },
       { id: "docker", recommended: false },
+      { id: "ci-github-actions", recommended: false },
+      { id: "deploy-vps", recommended: false },
+    ],
+  },
+  {
+    id: "backend-express",
+    name: "Backend Express",
+    description: "API backend Express + TypeScript — ringan, middleware, validasi zod.",
+    language: "typescript",
+    baseSkill: "backend-express",
+    options: [
+      { id: "prisma-conventions", recommended: true },
+      { id: "postgres", recommended: true },
+      { id: "auth-jwt", recommended: true },
+      { id: "drizzle", recommended: false },
+      { id: "mongodb", recommended: false },
+      { id: "redis-cache", recommended: false },
+      { id: "queue-bullmq", recommended: false },
+      { id: "payments-midtrans", recommended: false },
+      { id: "payments-xendit", recommended: false },
+      { id: "whatsapp-integration", recommended: false },
+      { id: "cron-jobs", recommended: false },
+      { id: "monitoring-sentry", recommended: false },
+      { id: "docker", recommended: false },
+      { id: "ci-github-actions", recommended: false },
+      { id: "deploy-vps", recommended: false },
+    ],
+  },
+  {
+    id: "backend-go",
+    name: "Backend Go",
+    description: "Service Go — sederhana, cepat, eksplisit; sqlc atau GORM untuk database.",
+    language: "go",
+    baseSkill: "backend-go",
+    options: [
+      { id: "postgres", recommended: true },
+      { id: "sqlc", recommended: true },
+      { id: "docker", recommended: true },
+      { id: "gorm", recommended: false },
+      { id: "mongodb", recommended: false },
+      { id: "redis-cache", recommended: false },
+      { id: "cron-jobs", recommended: false },
+      { id: "monitoring-sentry", recommended: false },
+      { id: "ci-github-actions", recommended: false },
+      { id: "deploy-vps", recommended: false },
+    ],
+  },
+  {
+    id: "backend-laravel",
+    name: "Backend Laravel",
+    description: "Aplikasi Laravel — konvensi framework, Filament untuk admin, queue.",
+    language: "php",
+    baseSkill: "backend-laravel",
+    options: [
+      { id: "postgres", recommended: true },
+      { id: "filament", recommended: true },
+      { id: "livewire", recommended: false },
+      { id: "redis-cache", recommended: false },
+      { id: "payments-midtrans", recommended: false },
+      { id: "payments-xendit", recommended: false },
+      { id: "whatsapp-integration", recommended: false },
+      { id: "cron-jobs", recommended: false },
+      { id: "monitoring-sentry", recommended: false },
+      { id: "docker", recommended: false },
+      { id: "ci-github-actions", recommended: false },
+      { id: "deploy-vps", recommended: false },
+    ],
+  },
+  {
+    id: "backend-fastapi",
+    name: "Backend FastAPI",
+    description: "API Python — Pydantic, async yang benar, SQLAlchemy 2.x, Celery.",
+    language: "python",
+    baseSkill: "backend-fastapi",
+    options: [
+      { id: "sqlalchemy", recommended: true },
+      { id: "postgres", recommended: true },
+      { id: "docker", recommended: true },
+      { id: "celery", recommended: false },
+      { id: "redis-cache", recommended: false },
+      { id: "mongodb", recommended: false },
+      { id: "cron-jobs", recommended: false },
+      { id: "monitoring-sentry", recommended: false },
+      { id: "ci-github-actions", recommended: false },
+      { id: "deploy-vps", recommended: false },
     ],
   },
   {
     id: "smart-contract",
     name: "Smart Contract",
     description: "Kontrak Solidity — keamanan dan workflow Foundry jadi prioritas.",
+    language: "solidity",
     baseSkill: "smart-contract",
     options: [
       { id: "contract-security", recommended: true },
       { id: "openzeppelin", recommended: true },
       { id: "hardhat", recommended: false },
       { id: "chain-configs", recommended: false },
+      { id: "nft-erc721", recommended: false },
+      { id: "account-abstraction", recommended: false },
+      { id: "ipfs-storage", recommended: false },
       { id: "indexer-thegraph", recommended: false },
       { id: "wallet-integration", recommended: false },
+      { id: "ci-github-actions", recommended: false },
     ],
   },
 ];
