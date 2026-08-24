@@ -3,12 +3,13 @@ import packageJson from "../../package.json";
 const currentYear = new Date().getFullYear();
 
 export const APP_CONFIG = {
-  name: "Studio Admin",
+  name: "Claude Skills",
   version: packageJson.version,
-  copyright: `© ${currentYear}, Studio Admin.`,
+  url: "https://claude.ifajar.dev",
+  copyright: `© ${currentYear}, claude.ifajar.dev`,
   meta: {
-    title: "Studio Admin - Modern Next.js Dashboard Starter Template",
+    title: "Claude Skills Catalog",
     description:
-      "Studio Admin is a modern, open-source dashboard starter template built with Next.js 16, Tailwind CSS v4, and shadcn/ui. Perfect for SaaS apps, admin panels, and internal tools—fully customizable and production-ready.",
+      "Pasang Agent Skills (konvensi per stack) ke project Claude Code kamu: pilih mau bikin apa, centang teknologinya, copy satu perintah. Next.js, Astro, NestJS, Go, Laravel, FastAPI, sampai Solidity.",
   },
 };
