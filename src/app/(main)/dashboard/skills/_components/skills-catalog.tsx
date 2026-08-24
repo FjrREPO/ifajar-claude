@@ -2,7 +2,7 @@
 
 import { useRef, useState } from "react";
 
-import { Check, Plus, X } from "lucide-react";
+import { Check, ChevronDown, Plus, X } from "lucide-react";
 
 import { Button } from "@/components/ui/button";
 import { Card, CardContent } from "@/components/ui/card";
@@ -14,8 +14,24 @@ import { CopyCommand } from "./copy-command";
 
 const skillById = new Map(skills.map((s) => [s.id, s]));
 const typeById = new Map(projectTypes.map((t) => [t.id, t]));
+const languageById = new Map(languages.map((l) => [l.id, l]));
 const recommendedIds = (type: ProjectType) => new Set(type.options.filter((o) => o.recommended).map((o) => o.id));
 const CATEGORY_ORDER: SkillCategory[] = ["Frontend", "Animation", "Web3", "Backend", "Testing", "DevOps"];
+
+const INTENTS = [
+  { id: "landing", label: "Landing Page", desc: "Website marketing / company profile", types: ["frontend-landing"] },
+  { id: "dapp", label: "dApp", desc: "Frontend web3 dengan wallet", types: ["frontend-dapp"] },
+  { id: "backoffice", label: "Backoffice", desc: "Admin panel / dashboard internal", types: ["frontend-backoffice"] },
+  {
+    id: "api",
+    label: "Backend API",
+    desc: "REST / GraphQL API — pilih framework-nya",
+    types: ["backend-nestjs", "backend-express", "backend-go", "backend-laravel", "backend-fastapi"],
+  },
+  { id: "contract", label: "Smart Contract", desc: "Kontrak Solidity di EVM chain", types: ["smart-contract"] },
+];
+
+const intentOf = (typeId: string) => INTENTS.find((i) => i.types.includes(typeId)) ?? INTENTS[0];
 
 interface AppTarget {
   key: number;
@@ -76,13 +92,15 @@ function StepHeader({ n, title, hint }: { n: number; title: string; hint?: strin
 export function SkillsCatalog() {
   const [monorepo, setMonorepo] = useState(false);
   const [rootInstall, setRootInstall] = useState(false);
+  const [showTarget, setShowTarget] = useState(false);
   const [apps, setApps] = useState<AppTarget[]>(() => [newTarget(1)]);
   const [activeKey, setActiveKey] = useState(1);
   const nextKey = useRef(2);
 
   const active = apps.find((a) => a.key === activeKey) ?? apps[0];
   const activeType = typeById.get(active.typeId) ?? projectTypes[0];
-  const typesForLanguage = projectTypes.filter((t) => t.language === activeType.language);
+  const activeIntent = intentOf(active.typeId);
+  const frameworkTypes = activeIntent.types.map((id) => typeById.get(id)).filter(Boolean) as ProjectType[];
 
   const updateActive = (patch: Partial<AppTarget>) =>
     setApps((prev) => prev.map((a) => (a.key === active.key ? { ...a, ...patch } : a)));
@@ -90,8 +108,9 @@ export function SkillsCatalog() {
   const selectType = (t: ProjectType) =>
     updateActive({ typeId: t.id, selected: recommendedIds(t), dir: defaultDir(t.id) });
 
-  const selectLanguage = (id: string) => {
-    const first = projectTypes.find((t) => t.language === id);
+  const selectIntent = (intent: (typeof INTENTS)[number]) => {
+    if (intent.types.includes(active.typeId)) return;
+    const first = typeById.get(intent.types[0]);
     if (first) selectType(first);
   };
 
@@ -121,162 +140,70 @@ export function SkillsCatalog() {
       ? [{ cmd: installCommand([...new Set(apps.flatMap(skillsOf))]) }]
       : apps.map((a) => ({ label: a.dir, cmd: installCommand(skillsOf(a), a.dir.trim() || undefined) }));
 
-  const totalSkills = monorepo
-    ? rootInstall
-      ? new Set(apps.flatMap(skillsOf)).size
-      : apps.reduce((n, a) => n + skillsOf(a).length, 0)
-    : skillsOf(active).length;
-
   const groups = CATEGORY_ORDER.map((category) => ({
     category,
     options: activeType.options.filter((o) => skillById.get(o.id)?.category === category),
   })).filter((g) => g.options.length > 0);
 
-  const step = monorepo ? 1 : 0; // offset nomor langkah saat ada step Apps
+  const summary = monorepo
+    ? `${apps.length} app · ${rootInstall ? new Set(apps.flatMap(skillsOf)).size : apps.reduce((n, a) => n + skillsOf(a).length, 0)} skill`
+    : `${activeType.name} + ${skillsOf(active).length - 1} skill`;
 
   return (
-    <div className="flex flex-col gap-6 pb-32">
-      {/* Struktur repo */}
+    <div className="flex flex-col gap-6 pb-36">
+      {/* Step 1: mau bikin apa */}
       <section className="flex flex-col gap-3">
-        <StepHeader n={1} title="Struktur repo" />
-        <div className="flex flex-wrap items-center gap-2">
-          <Button size="sm" variant={monorepo ? "outline" : "default"} onClick={() => setMonorepo(false)}>
-            Single repo
-          </Button>
-          <Button size="sm" variant={monorepo ? "default" : "outline"} onClick={() => setMonorepo(true)}>
-            Monorepo
-          </Button>
-          {monorepo && (
-            <div className="ms-2 flex rounded-md border p-0.5">
-              <Button
-                size="sm"
-                variant={rootInstall ? "ghost" : "default"}
-                className="h-7 px-2.5 text-xs"
-                onClick={() => setRootInstall(false)}
+        <StepHeader n={1} title="Mau bikin apa?" />
+        <div className="grid @3xl/main:grid-cols-5 @lg/main:grid-cols-3 grid-cols-1 gap-2">
+          {INTENTS.map((intent) => {
+            const isActive = intent.id === activeIntent.id;
+            return (
+              <button
+                key={intent.id}
+                type="button"
+                aria-pressed={isActive}
+                onClick={() => selectIntent(intent)}
+                className={cn(
+                  "flex flex-col gap-1 rounded-lg border p-3 text-left transition-colors hover:bg-accent/50",
+                  isActive && "border-primary bg-primary/5",
+                )}
               >
-                Install per app
-              </Button>
-              <Button
-                size="sm"
-                variant={rootInstall ? "default" : "ghost"}
-                className="h-7 px-2.5 text-xs"
-                onClick={() => setRootInstall(true)}
-              >
-                Install di root
-              </Button>
-            </div>
-          )}
+                <span className="font-medium text-sm">{intent.label}</span>
+                <span className="text-muted-foreground text-xs">{intent.desc}</span>
+              </button>
+            );
+          })}
         </div>
-        <p className="text-muted-foreground text-xs">
-          {!monorepo
-            ? "Skill ditulis ke .claude/skills/ di root project."
-            : rootInstall
-              ? "Semua skill (gabungan tiap app, tanpa duplikat) ditulis ke .claude/skills/ root — berlaku untuk seluruh monorepo."
-              : "Tiap app ditulis ke foldernya sendiri (mis. apps/web/.claude/skills/) — konvensi tidak saling campur, bahasa boleh beda per app."}
-        </p>
-      </section>
-
-      {/* Apps (monorepo) */}
-      {monorepo && (
-        <section className="flex flex-col gap-3">
-          <StepHeader n={2} title="Apps" hint="Tambahkan satu entri per app di monorepo — bahasanya boleh beda-beda." />
+        {frameworkTypes.length > 1 && (
           <div className="flex flex-wrap items-center gap-2">
-            {apps.map((a) => {
-              const t = typeById.get(a.typeId);
-              const isActive = a.key === active.key;
+            <span className="text-muted-foreground text-xs">Framework:</span>
+            {frameworkTypes.map((t) => {
+              const base = skillById.get(t.baseSkill);
+              const lang = languageById.get(t.language);
               return (
-                <span
-                  key={a.key}
+                <button
+                  key={t.id}
+                  type="button"
+                  aria-pressed={t.id === activeType.id}
+                  onClick={() => selectType(t)}
                   className={cn(
-                    "flex items-center overflow-hidden rounded-lg border text-sm",
-                    isActive && "border-primary bg-primary/5",
+                    "flex items-center gap-2 rounded-lg border px-3 py-1.5 font-medium text-sm transition-colors hover:bg-accent/50",
+                    t.id === activeType.id && "border-primary bg-primary/5",
                   )}
                 >
-                  <button type="button" className="px-3 py-1.5 text-left" onClick={() => setActiveKey(a.key)}>
-                    <span className="font-mono text-xs">{a.dir || "(folder?)"}</span>
-                    <span className="text-muted-foreground"> · {t?.name}</span>
-                  </button>
-                  {apps.length > 1 && (
-                    <button
-                      type="button"
-                      aria-label={`Hapus ${a.dir}`}
-                      className="px-2 py-1.5 text-muted-foreground hover:text-destructive"
-                      onClick={() => removeApp(a.key)}
-                    >
-                      <X className="size-3.5" />
-                    </button>
-                  )}
-                </span>
+                  <TechIcon slug={base?.icon} name={base?.name ?? t.name} size="size-6" />
+                  {base?.name ?? t.name}
+                  <span className="text-muted-foreground text-xs">{lang?.name}</span>
+                </button>
               );
             })}
-            <Button size="sm" variant="outline" onClick={addApp}>
-              <Plus className="size-3.5" /> Tambah app
-            </Button>
           </div>
-          {!rootInstall && (
-            <div className="flex items-center gap-2">
-              <label htmlFor="app-dir" className="text-muted-foreground text-xs">
-                Folder app ini:
-              </label>
-              <Input
-                id="app-dir"
-                value={active.dir}
-                onChange={(e) => updateActive({ dir: e.target.value })}
-                placeholder="apps/web"
-                className="h-7 w-40 font-mono text-xs"
-              />
-            </div>
-          )}
-        </section>
-      )}
-
-      {/* Bahasa */}
-      <section className="flex flex-col gap-3">
-        <StepHeader n={2 + step} title="Bahasa" hint={monorepo ? `untuk ${active.dir || "app aktif"}` : undefined} />
-        <div className="flex flex-wrap gap-2">
-          {languages.map((lang) => (
-            <button
-              key={lang.id}
-              type="button"
-              aria-pressed={lang.id === activeType.language}
-              onClick={() => selectLanguage(lang.id)}
-              className={cn(
-                "flex items-center gap-2 rounded-lg border px-3 py-2 font-medium text-sm transition-colors hover:bg-accent/50",
-                lang.id === activeType.language && "border-primary bg-primary/5",
-              )}
-            >
-              <TechIcon slug={lang.icon} name={lang.name} size="size-6" />
-              {lang.name}
-            </button>
-          ))}
-        </div>
+        )}
       </section>
 
-      {/* Jenis project */}
-      <section className="flex flex-col gap-3">
-        <StepHeader n={3 + step} title="Jenis project" />
-        <div className="grid @3xl/main:grid-cols-3 @lg/main:grid-cols-2 grid-cols-1 gap-2">
-          {typesForLanguage.map((t) => (
-            <button
-              key={t.id}
-              type="button"
-              aria-pressed={t.id === activeType.id}
-              onClick={() => selectType(t)}
-              className={cn(
-                "flex flex-col gap-1 rounded-lg border p-3 text-left transition-colors hover:bg-accent/50",
-                t.id === activeType.id && "border-primary bg-primary/5",
-              )}
-            >
-              <span className="font-medium text-sm">{t.name}</span>
-              <span className="text-muted-foreground text-xs">{t.description}</span>
-            </button>
-          ))}
-        </div>
-      </section>
-
-      {/* Teknologi */}
+      {/* Step 2: teknologi */}
       <section className="flex flex-col gap-4">
-        <StepHeader n={4 + step} title="Teknologi" hint="★ rekomendasi sudah tercentang — klik untuk tambah/hapus." />
+        <StepHeader n={2} title="Teknologi" hint="★ rekomendasi sudah tercentang — klik untuk tambah/hapus." />
         {groups.map(({ category, options }) => (
           <div key={category} className="flex flex-col gap-2">
             <h3 className="font-medium text-muted-foreground text-xs uppercase tracking-wide">{category}</h3>
@@ -325,20 +252,116 @@ export function SkillsCatalog() {
         <Card className="rounded-none border-0 py-3 shadow-none md:rounded-xl md:border md:bg-card/95 md:shadow-lg md:backdrop-blur">
           <CardContent className="flex flex-col gap-2 px-4">
             <div className="flex flex-wrap items-center gap-2">
-              <p className="font-medium text-sm">
-                {monorepo
-                  ? `${apps.length} app · ${totalSkills} skill`
-                  : `${activeType.name} + ${totalSkills - 1} skill`}
+              <p className="font-medium text-sm">{summary}</p>
+              <p className="text-muted-foreground text-xs">
+                {!monorepo
+                  ? "→ .claude/skills/ di root project"
+                  : rootInstall
+                    ? "→ .claude/skills/ root, berlaku semua package"
+                    : "→ folder masing-masing app"}
               </p>
               <Button
                 variant="ghost"
                 size="sm"
                 className="ms-auto h-7 text-xs"
-                onClick={() => updateActive({ selected: recommendedIds(activeType) })}
+                aria-expanded={showTarget}
+                onClick={() => setShowTarget((v) => !v)}
               >
-                Reset rekomendasi
+                Monorepo / atur target
+                <ChevronDown className={cn("size-3.5 transition-transform", showTarget && "rotate-180")} />
               </Button>
             </div>
+
+            {showTarget && (
+              <div className="flex max-h-48 flex-col gap-2 overflow-y-auto rounded-md border bg-muted/30 p-2">
+                <div className="flex flex-wrap items-center gap-2">
+                  <Button
+                    size="sm"
+                    variant={monorepo ? "outline" : "default"}
+                    className="h-7 text-xs"
+                    onClick={() => setMonorepo(false)}
+                  >
+                    Single repo
+                  </Button>
+                  <Button
+                    size="sm"
+                    variant={monorepo ? "default" : "outline"}
+                    className="h-7 text-xs"
+                    onClick={() => setMonorepo(true)}
+                  >
+                    Monorepo
+                  </Button>
+                  {monorepo && (
+                    <div className="flex rounded-md border p-0.5">
+                      <Button
+                        size="sm"
+                        variant={rootInstall ? "ghost" : "default"}
+                        className="h-6 px-2 text-xs"
+                        onClick={() => setRootInstall(false)}
+                      >
+                        Per app
+                      </Button>
+                      <Button
+                        size="sm"
+                        variant={rootInstall ? "default" : "ghost"}
+                        className="h-6 px-2 text-xs"
+                        onClick={() => setRootInstall(true)}
+                      >
+                        Semua di root
+                      </Button>
+                    </div>
+                  )}
+                </div>
+                {monorepo && (
+                  <div className="flex flex-wrap items-center gap-2">
+                    {apps.map((a) => {
+                      const t = typeById.get(a.typeId);
+                      const isActive = a.key === active.key;
+                      return (
+                        <span
+                          key={a.key}
+                          className={cn(
+                            "flex items-center overflow-hidden rounded-lg border bg-background text-sm",
+                            isActive && "border-primary",
+                          )}
+                        >
+                          <button type="button" className="px-2.5 py-1 text-left" onClick={() => setActiveKey(a.key)}>
+                            <span className="font-mono text-xs">{a.dir || "(folder?)"}</span>
+                            <span className="text-muted-foreground text-xs"> · {t?.name}</span>
+                          </button>
+                          {apps.length > 1 && (
+                            <button
+                              type="button"
+                              aria-label={`Hapus ${a.dir}`}
+                              className="px-1.5 py-1 text-muted-foreground hover:text-destructive"
+                              onClick={() => removeApp(a.key)}
+                            >
+                              <X className="size-3.5" />
+                            </button>
+                          )}
+                        </span>
+                      );
+                    })}
+                    <Button size="sm" variant="outline" className="h-7 text-xs" onClick={addApp}>
+                      <Plus className="size-3.5" /> Tambah app
+                    </Button>
+                    {!rootInstall && (
+                      <Input
+                        value={active.dir}
+                        onChange={(e) => updateActive({ dir: e.target.value })}
+                        placeholder="apps/web"
+                        className="h-7 w-36 font-mono text-xs"
+                        aria-label="Folder app aktif"
+                      />
+                    )}
+                    <p className="w-full text-muted-foreground text-xs">
+                      App yang di-highlight adalah yang sedang kamu edit di langkah 1–2. Tiap app boleh beda bahasa.
+                    </p>
+                  </div>
+                )}
+              </div>
+            )}
+
             <div className="flex max-h-40 flex-col gap-1.5 overflow-y-auto">
               {commands.map(({ label, cmd }) => (
                 <div key={cmd + (label ?? "")} className="flex items-center gap-2">
