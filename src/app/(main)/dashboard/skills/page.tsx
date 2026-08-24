@@ -3,6 +3,7 @@ import { Card, CardContent, CardDescription, CardFooter, CardHeader, CardTitle }
 import { installCommand, skills } from "@/data/skills";
 
 import { CopyCommand } from "./_components/copy-command";
+import { PresetPicker } from "./_components/preset-picker";
 
 export default function Page() {
   return (
@@ -13,6 +14,7 @@ export default function Page() {
           Pilih skill, copy perintahnya, jalankan di project atau package monorepo kamu.
         </p>
       </div>
+      <PresetPicker />
       <div className="grid gap-4 @xl/main:grid-cols-2 @5xl/main:grid-cols-3">
         {skills.map((skill) => (
           <Card key={skill.id} className="flex flex-col">
