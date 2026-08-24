@@ -6,7 +6,7 @@ export default function Page() {
       <div>
         <h1 className="font-semibold text-2xl tracking-tight">Skills Catalog</h1>
         <p className="text-muted-foreground text-sm">
-          Pilih mau bikin apa, centang teknologinya, copy perintahnya. Monorepo dan target folder bisa diatur saat copy.
+          Pilih mau bikin apa (boleh lebih dari satu — otomatis jadi monorepo), centang teknologinya, copy perintahnya.
         </p>
       </div>
       <SkillsCatalog />

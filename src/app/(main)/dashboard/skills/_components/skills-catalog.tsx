@@ -1,8 +1,8 @@
 "use client";
 
-import { useRef, useState } from "react";
+import { useState } from "react";
 
-import { Check, ChevronDown, Plus, X } from "lucide-react";
+import { Check, ChevronDown } from "lucide-react";
 
 import { Button } from "@/components/ui/button";
 import { Card, CardContent } from "@/components/ui/card";
@@ -36,13 +36,13 @@ const INTENTS = [
   },
   { id: "contract", label: "Smart Contract", desc: "Kontrak Solidity di EVM chain", types: ["smart-contract"] },
 ];
-
-const intentOf = (typeId: string) => INTENTS.find((i) => i.types.includes(typeId)) ?? INTENTS[0];
+type Intent = (typeof INTENTS)[number];
+const intentIndex = (id: string) => INTENTS.findIndex((i) => i.id === id);
 
 interface AppTarget {
-  key: number;
-  dir: string;
+  intentId: string;
   typeId: string;
+  dir: string;
   selected: Set<string>;
 }
 
@@ -53,9 +53,14 @@ const defaultDir = (typeId: string) => {
   return "apps/web";
 };
 
-const newTarget = (key: number, typeId: string = projectTypes[0].id): AppTarget => {
-  const t = typeById.get(typeId);
-  return { key, dir: defaultDir(typeId), typeId, selected: t ? recommendedIds(t) : new Set() };
+const makeTarget = (intent: Intent): AppTarget => {
+  const t = typeById.get(intent.types[0]);
+  return {
+    intentId: intent.id,
+    typeId: intent.types[0],
+    dir: defaultDir(intent.types[0]),
+    selected: t ? recommendedIds(t) : new Set(),
+  };
 };
 
 const skillsOf = (a: AppTarget) => {
@@ -96,168 +101,200 @@ function StepHeader({ n, title, hint }: { n: number; title: string; hint?: strin
 }
 
 export function SkillsCatalog() {
-  const [monorepo, setMonorepo] = useState(false);
+  const [targets, setTargets] = useState<AppTarget[]>(() => [makeTarget(INTENTS[0])]);
   const [rootInstall, setRootInstall] = useState(false);
-  const [showTarget, setShowTarget] = useState(false);
   const [withMonorepoSkill, setWithMonorepoSkill] = useState(true);
-  const [apps, setApps] = useState<AppTarget[]>(() => [newTarget(1)]);
-  const [activeKey, setActiveKey] = useState(1);
-  const nextKey = useRef(2);
+  const [singleScoped, setSingleScoped] = useState(false);
+  const [showTarget, setShowTarget] = useState(false);
 
-  const active = apps.find((a) => a.key === activeKey) ?? apps[0];
-  const activeType = typeById.get(active.typeId) ?? projectTypes[0];
-  const activeIntent = intentOf(active.typeId);
-  const frameworkTypes = activeIntent.types.map((id) => typeById.get(id)).filter(Boolean) as ProjectType[];
+  const isMonorepo = targets.length > 1;
 
-  const updateActive = (patch: Partial<AppTarget>) =>
-    setApps((prev) => prev.map((a) => (a.key === active.key ? { ...a, ...patch } : a)));
-
-  const selectType = (t: ProjectType) =>
-    updateActive({ typeId: t.id, selected: recommendedIds(t), dir: defaultDir(t.id) });
-
-  const selectIntent = (intent: (typeof INTENTS)[number]) => {
-    if (intent.types.includes(active.typeId)) return;
-    const first = typeById.get(intent.types[0]);
-    if (first) selectType(first);
+  const toggleIntent = (intent: Intent) => {
+    setTargets((prev) => {
+      const exists = prev.some((t) => t.intentId === intent.id);
+      const next = exists ? prev.filter((t) => t.intentId !== intent.id) : [...prev, makeTarget(intent)];
+      return next.sort((a, b) => intentIndex(a.intentId) - intentIndex(b.intentId));
+    });
   };
 
-  const toggle = (id: string) => {
-    const next = new Set(active.selected);
+  const updateTarget = (intentId: string, patch: Partial<AppTarget>) =>
+    setTargets((prev) => prev.map((t) => (t.intentId === intentId ? { ...t, ...patch } : t)));
+
+  const selectType = (target: AppTarget, t: ProjectType) =>
+    updateTarget(target.intentId, { typeId: t.id, selected: recommendedIds(t), dir: defaultDir(t.id) });
+
+  const toggleSkill = (target: AppTarget, id: string) => {
+    const next = new Set(target.selected);
     if (next.has(id)) next.delete(id);
     else next.add(id);
-    updateActive({ selected: next });
+    updateTarget(target.intentId, { selected: next });
   };
 
-  const addApp = () => {
-    const key = nextKey.current++;
-    setApps((prev) => [...prev, newTarget(key)]);
-    setActiveKey(key);
-  };
+  const monorepoExtra = isMonorepo && withMonorepoSkill ? ["monorepo-turborepo"] : [];
+  let commands: { label?: string; cmd: string }[] = [];
+  if (targets.length === 1) {
+    const dir = singleScoped ? targets[0].dir.trim() || undefined : undefined;
+    commands = [{ cmd: installCommand(skillsOf(targets[0]), dir) }];
+  } else if (isMonorepo && rootInstall) {
+    commands = [{ cmd: installCommand([...new Set([...monorepoExtra, ...targets.flatMap(skillsOf)])]) }];
+  } else if (isMonorepo) {
+    commands = [
+      ...(monorepoExtra.length ? [{ label: "root", cmd: installCommand(monorepoExtra) }] : []),
+      ...targets.map((t) => ({ label: t.dir, cmd: installCommand(skillsOf(t), t.dir.trim() || undefined) })),
+    ];
+  }
 
-  const removeApp = (key: number) => {
-    if (apps.length <= 1) return;
-    const remaining = apps.filter((a) => a.key !== key);
-    setApps(remaining);
-    if (key === activeKey) setActiveKey(remaining[0].key);
-  };
+  const totalSkills = isMonorepo
+    ? rootInstall
+      ? new Set([...monorepoExtra, ...targets.flatMap(skillsOf)]).size
+      : targets.reduce((n, t) => n + skillsOf(t).length, 0) + monorepoExtra.length
+    : targets.length
+      ? skillsOf(targets[0]).length
+      : 0;
 
-  const monorepoExtra = monorepo && withMonorepoSkill ? ["monorepo-turborepo"] : [];
-  const commands: { label?: string; cmd: string }[] = !monorepo
-    ? [{ cmd: installCommand(skillsOf(active)) }]
-    : rootInstall
-      ? [{ cmd: installCommand([...new Set([...monorepoExtra, ...apps.flatMap(skillsOf)])]) }]
-      : [
-          ...(monorepoExtra.length ? [{ label: "root", cmd: installCommand(monorepoExtra) }] : []),
-          ...apps.map((a) => ({ label: a.dir, cmd: installCommand(skillsOf(a), a.dir.trim() || undefined) })),
-        ];
-
-  const groups = CATEGORY_ORDER.map((category) => ({
-    category,
-    options: activeType.options.filter((o) => skillById.get(o.id)?.category === category),
-  })).filter((g) => g.options.length > 0);
-
-  const summary = monorepo
-    ? `${apps.length} app · ${rootInstall ? new Set(apps.flatMap(skillsOf)).size : apps.reduce((n, a) => n + skillsOf(a).length, 0)} skill`
-    : `${activeType.name} + ${skillsOf(active).length - 1} skill`;
+  const summary = isMonorepo
+    ? `Monorepo · ${targets.length} app · ${totalSkills} skill`
+    : targets.length
+      ? `${typeById.get(targets[0].typeId)?.name} · ${totalSkills} skill`
+      : "Belum ada yang dipilih";
 
   return (
     <div className="flex flex-col gap-6 pb-36">
-      {/* Step 1: mau bikin apa */}
+      {/* Step 1: mau bikin apa (multi-select) */}
       <section className="flex flex-col gap-3">
-        <StepHeader n={1} title="Mau bikin apa?" />
+        <StepHeader n={1} title="Mau bikin apa?" hint="Boleh pilih lebih dari satu — otomatis jadi monorepo." />
         <div className="grid @3xl/main:grid-cols-5 @lg/main:grid-cols-3 grid-cols-1 gap-2">
           {INTENTS.map((intent) => {
-            const isActive = intent.id === activeIntent.id;
+            const isSelected = targets.some((t) => t.intentId === intent.id);
             return (
               <button
                 key={intent.id}
                 type="button"
-                aria-pressed={isActive}
-                onClick={() => selectIntent(intent)}
+                aria-pressed={isSelected}
+                onClick={() => toggleIntent(intent)}
                 className={cn(
                   "flex flex-col gap-1 rounded-lg border p-3 text-left transition-colors hover:bg-accent/50",
-                  isActive && "border-primary bg-primary/5",
+                  isSelected && "border-primary bg-primary/5",
                 )}
               >
-                <span className="font-medium text-sm">{intent.label}</span>
+                <span className="flex items-center justify-between gap-2 font-medium text-sm">
+                  {intent.label}
+                  <span
+                    className={cn(
+                      "flex size-4 shrink-0 items-center justify-center rounded-sm border border-muted-foreground/40",
+                      isSelected && "border-primary bg-primary text-primary-foreground",
+                    )}
+                  >
+                    {isSelected && <Check className="size-3" />}
+                  </span>
+                </span>
                 <span className="text-muted-foreground text-xs">{intent.desc}</span>
               </button>
             );
           })}
         </div>
-        {frameworkTypes.length > 1 && (
-          <div className="flex flex-wrap items-center gap-2">
-            <span className="text-muted-foreground text-xs">Framework:</span>
-            {frameworkTypes.map((t) => {
-              const base = skillById.get(t.baseSkill);
-              const label = t.framework?.label ?? base?.name ?? t.name;
-              const icon = t.framework?.icon ?? base?.icon;
-              const lang = languageById.get(t.language);
-              return (
-                <button
-                  key={t.id}
-                  type="button"
-                  aria-pressed={t.id === activeType.id}
-                  onClick={() => selectType(t)}
-                  className={cn(
-                    "flex items-center gap-2 rounded-lg border px-3 py-1.5 font-medium text-sm transition-colors hover:bg-accent/50",
-                    t.id === activeType.id && "border-primary bg-primary/5",
-                  )}
-                >
-                  <TechIcon slug={icon} name={label} size="size-6" />
-                  {label}
-                  <span className="text-muted-foreground text-xs">{lang?.name}</span>
-                </button>
-              );
-            })}
-          </div>
+        {isMonorepo && (
+          <p className="text-muted-foreground text-xs">
+            {targets.length} stack dipilih → monorepo: tiap stack ke foldernya sendiri (
+            {targets.map((t) => t.dir).join(", ")}). Atur folder & opsi lain di bar bawah.
+          </p>
         )}
       </section>
 
-      {/* Step 2: teknologi */}
-      <section className="flex flex-col gap-4">
+      {/* Step 2: teknologi per stack */}
+      <section className="flex flex-col gap-5">
         <StepHeader n={2} title="Teknologi" hint="★ rekomendasi sudah tercentang — klik untuk tambah/hapus." />
-        {groups.map(({ category, options }) => (
-          <div key={category} className="flex flex-col gap-2">
-            <h3 className="font-medium text-muted-foreground text-xs uppercase tracking-wide">{category}</h3>
-            <div className="grid @3xl/main:grid-cols-3 @5xl/main:grid-cols-4 @lg/main:grid-cols-2 grid-cols-1 gap-2">
-              {options.map(({ id, recommended }) => {
-                const skill = skillById.get(id);
-                if (!skill) return null;
-                const isSelected = active.selected.has(id);
-                return (
-                  <button
-                    key={id}
-                    type="button"
-                    aria-pressed={isSelected}
-                    title={skill.description}
-                    onClick={() => toggle(id)}
-                    className={cn(
-                      "flex items-center gap-2.5 rounded-lg border p-2 text-left transition-colors hover:bg-accent/50",
-                      isSelected && "border-primary bg-primary/5",
-                    )}
-                  >
-                    <TechIcon slug={skill.icon} name={skill.name} />
-                    <span className="flex-1 truncate font-medium text-sm">{skill.name}</span>
-                    {recommended && (
-                      <span role="img" className="text-amber-500" title="Recommended" aria-label="Recommended">
-                        ★
-                      </span>
-                    )}
-                    <span
-                      className={cn(
-                        "flex size-4 shrink-0 items-center justify-center rounded-sm border border-muted-foreground/40",
-                        isSelected && "border-primary bg-primary text-primary-foreground",
-                      )}
-                    >
-                      {isSelected && <Check className="size-3" />}
-                    </span>
-                  </button>
-                );
-              })}
+        {targets.length === 0 && <p className="text-muted-foreground text-sm">Pilih minimal satu di langkah 1.</p>}
+        {targets.map((target) => {
+          const intent = INTENTS[intentIndex(target.intentId)];
+          const activeType = typeById.get(target.typeId) ?? projectTypes[0];
+          const frameworkTypes = intent.types.map((id) => typeById.get(id)).filter(Boolean) as ProjectType[];
+          const groups = CATEGORY_ORDER.map((category) => ({
+            category,
+            options: activeType.options.filter((o) => skillById.get(o.id)?.category === category),
+          })).filter((g) => g.options.length > 0);
+
+          return (
+            <div key={target.intentId} className={cn("flex flex-col gap-3", isMonorepo && "rounded-xl border p-3")}>
+              <div className="flex flex-wrap items-center gap-2">
+                {isMonorepo && (
+                  <span className="font-semibold text-sm">
+                    {intent.label}{" "}
+                    <span className="font-mono font-normal text-muted-foreground text-xs">{target.dir}</span>
+                  </span>
+                )}
+                {frameworkTypes.length > 1 && (
+                  <>
+                    <span className="text-muted-foreground text-xs">Framework:</span>
+                    {frameworkTypes.map((t) => {
+                      const base = skillById.get(t.baseSkill);
+                      const label = t.framework?.label ?? base?.name ?? t.name;
+                      const icon = t.framework?.icon ?? base?.icon;
+                      const lang = languageById.get(t.language);
+                      return (
+                        <button
+                          key={t.id}
+                          type="button"
+                          aria-pressed={t.id === activeType.id}
+                          onClick={() => selectType(target, t)}
+                          className={cn(
+                            "flex items-center gap-2 rounded-lg border px-3 py-1.5 font-medium text-sm transition-colors hover:bg-accent/50",
+                            t.id === activeType.id && "border-primary bg-primary/5",
+                          )}
+                        >
+                          <TechIcon slug={icon} name={label} size="size-6" />
+                          {label}
+                          <span className="text-muted-foreground text-xs">{lang?.name}</span>
+                        </button>
+                      );
+                    })}
+                  </>
+                )}
+              </div>
+              {groups.map(({ category, options }) => (
+                <div key={category} className="flex flex-col gap-2">
+                  <h3 className="font-medium text-muted-foreground text-xs uppercase tracking-wide">{category}</h3>
+                  <div className="grid @3xl/main:grid-cols-3 @5xl/main:grid-cols-4 @lg/main:grid-cols-2 grid-cols-1 gap-2">
+                    {options.map(({ id, recommended }) => {
+                      const skill = skillById.get(id);
+                      if (!skill) return null;
+                      const isSelected = target.selected.has(id);
+                      return (
+                        <button
+                          key={id}
+                          type="button"
+                          aria-pressed={isSelected}
+                          title={skill.description}
+                          onClick={() => toggleSkill(target, id)}
+                          className={cn(
+                            "flex items-center gap-2.5 rounded-lg border p-2 text-left transition-colors hover:bg-accent/50",
+                            isSelected && "border-primary bg-primary/5",
+                          )}
+                        >
+                          <TechIcon slug={skill.icon} name={skill.name} />
+                          <span className="flex-1 truncate font-medium text-sm">{skill.name}</span>
+                          {recommended && (
+                            <span role="img" className="text-amber-500" title="Recommended" aria-label="Recommended">
+                              ★
+                            </span>
+                          )}
+                          <span
+                            className={cn(
+                              "flex size-4 shrink-0 items-center justify-center rounded-sm border border-muted-foreground/40",
+                              isSelected && "border-primary bg-primary text-primary-foreground",
+                            )}
+                          >
+                            {isSelected && <Check className="size-3" />}
+                          </span>
+                        </button>
+                      );
+                    })}
+                  </div>
+                </div>
+              ))}
             </div>
-          </div>
-        ))}
+          );
+        })}
       </section>
 
       {/* Bar perintah */}
@@ -267,11 +304,13 @@ export function SkillsCatalog() {
             <div className="flex flex-wrap items-center gap-2">
               <p className="font-medium text-sm">{summary}</p>
               <p className="text-muted-foreground text-xs">
-                {!monorepo
-                  ? "→ .claude/skills/ di root project"
+                {!isMonorepo
+                  ? singleScoped
+                    ? `→ ${targets[0]?.dir || "<folder>"}/.claude/skills/`
+                    : "→ .claude/skills/ di root project"
                   : rootInstall
-                    ? "→ .claude/skills/ root, berlaku semua package"
-                    : "→ folder masing-masing app"}
+                    ? "→ semua di .claude/skills/ root"
+                    : "→ folder masing-masing stack"}
               </p>
               <Button
                 variant="ghost"
@@ -280,105 +319,92 @@ export function SkillsCatalog() {
                 aria-expanded={showTarget}
                 onClick={() => setShowTarget((v) => !v)}
               >
-                Monorepo / atur target
+                Atur target
                 <ChevronDown className={cn("size-3.5 transition-transform", showTarget && "rotate-180")} />
               </Button>
             </div>
 
             {showTarget && (
               <div className="flex max-h-48 flex-col gap-2 overflow-y-auto rounded-md border bg-muted/30 p-2">
-                <div className="flex flex-wrap items-center gap-2">
-                  <Button
-                    size="sm"
-                    variant={monorepo ? "outline" : "default"}
-                    className="h-7 text-xs"
-                    onClick={() => setMonorepo(false)}
-                  >
-                    Single repo
-                  </Button>
-                  <Button
-                    size="sm"
-                    variant={monorepo ? "default" : "outline"}
-                    className="h-7 text-xs"
-                    onClick={() => setMonorepo(true)}
-                  >
-                    Monorepo
-                  </Button>
-                  {monorepo && (
+                {!isMonorepo ? (
+                  <div className="flex flex-wrap items-center gap-2">
                     <div className="flex rounded-md border p-0.5">
                       <Button
                         size="sm"
-                        variant={rootInstall ? "ghost" : "default"}
+                        variant={singleScoped ? "ghost" : "default"}
                         className="h-6 px-2 text-xs"
-                        onClick={() => setRootInstall(false)}
+                        onClick={() => setSingleScoped(false)}
                       >
-                        Per app
+                        Root project
                       </Button>
                       <Button
                         size="sm"
-                        variant={rootInstall ? "default" : "ghost"}
+                        variant={singleScoped ? "default" : "ghost"}
                         className="h-6 px-2 text-xs"
-                        onClick={() => setRootInstall(true)}
+                        onClick={() => setSingleScoped(true)}
                       >
-                        Semua di root
+                        Folder spesifik
                       </Button>
                     </div>
-                  )}
-                </div>
-                {monorepo && (
-                  <div className="flex flex-wrap items-center gap-2">
-                    {apps.map((a) => {
-                      const t = typeById.get(a.typeId);
-                      const isActive = a.key === active.key;
-                      return (
-                        <span
-                          key={a.key}
-                          className={cn(
-                            "flex items-center overflow-hidden rounded-lg border bg-background text-sm",
-                            isActive && "border-primary",
-                          )}
-                        >
-                          <button type="button" className="px-2.5 py-1 text-left" onClick={() => setActiveKey(a.key)}>
-                            <span className="font-mono text-xs">{a.dir || "(folder?)"}</span>
-                            <span className="text-muted-foreground text-xs"> · {t?.name}</span>
-                          </button>
-                          {apps.length > 1 && (
-                            <button
-                              type="button"
-                              aria-label={`Hapus ${a.dir}`}
-                              className="px-1.5 py-1 text-muted-foreground hover:text-destructive"
-                              onClick={() => removeApp(a.key)}
-                            >
-                              <X className="size-3.5" />
-                            </button>
-                          )}
-                        </span>
-                      );
-                    })}
-                    <Button size="sm" variant="outline" className="h-7 text-xs" onClick={addApp}>
-                      <Plus className="size-3.5" /> Tambah app
-                    </Button>
-                    {!rootInstall && (
+                    {singleScoped && targets[0] && (
                       <Input
-                        value={active.dir}
-                        onChange={(e) => updateActive({ dir: e.target.value })}
+                        value={targets[0].dir}
+                        onChange={(e) => updateTarget(targets[0].intentId, { dir: e.target.value })}
                         placeholder="apps/web"
                         className="h-7 w-36 font-mono text-xs"
-                        aria-label="Folder app aktif"
+                        aria-label="Folder target"
                       />
                     )}
-                    <div className="flex w-full items-center gap-2 text-xs">
-                      <Checkbox
-                        id="mono-skill"
-                        checked={withMonorepoSkill}
-                        onCheckedChange={(v) => setWithMonorepoSkill(v === true)}
-                      />
-                      <label htmlFor="mono-skill">Tambah skill monorepo (Turborepo/workspace) di root</label>
-                    </div>
                     <p className="w-full text-muted-foreground text-xs">
-                      App yang di-highlight adalah yang sedang kamu edit di langkah 1–2. Tiap app boleh beda bahasa.
+                      Folder spesifik berguna kalau kamu menambahkan stack ini ke monorepo yang sudah ada.
                     </p>
                   </div>
+                ) : (
+                  <>
+                    <div className="flex flex-wrap items-center gap-2">
+                      <div className="flex rounded-md border p-0.5">
+                        <Button
+                          size="sm"
+                          variant={rootInstall ? "ghost" : "default"}
+                          className="h-6 px-2 text-xs"
+                          onClick={() => setRootInstall(false)}
+                        >
+                          Per folder
+                        </Button>
+                        <Button
+                          size="sm"
+                          variant={rootInstall ? "default" : "ghost"}
+                          className="h-6 px-2 text-xs"
+                          onClick={() => setRootInstall(true)}
+                        >
+                          Semua di root
+                        </Button>
+                      </div>
+                      <div className="flex items-center gap-2 text-xs">
+                        <Checkbox
+                          id="mono-skill"
+                          checked={withMonorepoSkill}
+                          onCheckedChange={(v) => setWithMonorepoSkill(v === true)}
+                        />
+                        <label htmlFor="mono-skill">Skill monorepo (Turborepo) di root</label>
+                      </div>
+                    </div>
+                    {!rootInstall &&
+                      targets.map((t) => (
+                        <div key={t.intentId} className="flex items-center gap-2">
+                          <span className="w-28 shrink-0 text-muted-foreground text-xs">
+                            {INTENTS[intentIndex(t.intentId)].label}
+                          </span>
+                          <Input
+                            value={t.dir}
+                            onChange={(e) => updateTarget(t.intentId, { dir: e.target.value })}
+                            placeholder="apps/web"
+                            className="h-7 w-40 font-mono text-xs"
+                            aria-label={`Folder ${INTENTS[intentIndex(t.intentId)].label}`}
+                          />
+                        </div>
+                      ))}
+                  </>
                 )}
               </div>
             )}
