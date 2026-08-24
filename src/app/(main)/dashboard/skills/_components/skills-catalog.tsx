@@ -23,18 +23,24 @@ const INTENTS = [
   {
     id: "landing",
     label: "Landing Page",
-    desc: "Website marketing — Next.js atau Astro",
-    types: ["frontend-landing", "frontend-landing-astro"],
+    desc: "Website marketing — Next.js, Astro, atau Nuxt",
+    types: ["frontend-landing", "frontend-landing-astro", "frontend-landing-nuxt"],
   },
   { id: "dapp", label: "dApp", desc: "Frontend web3 dengan wallet", types: ["frontend-dapp"] },
   { id: "backoffice", label: "Backoffice", desc: "Admin panel / dashboard internal", types: ["frontend-backoffice"] },
+  { id: "mobile", label: "Mobile App", desc: "Aplikasi mobile dengan Expo / React Native", types: ["mobile-expo"] },
   {
     id: "api",
     label: "Backend API",
     desc: "REST / GraphQL API — pilih framework-nya",
     types: ["backend-nestjs", "backend-express", "backend-go", "backend-laravel", "backend-fastapi"],
   },
-  { id: "contract", label: "Smart Contract", desc: "Kontrak Solidity di EVM chain", types: ["smart-contract"] },
+  {
+    id: "contract",
+    label: "Smart Contract",
+    desc: "Solidity (EVM) atau Anchor (Solana)",
+    types: ["smart-contract", "solana-program"],
+  },
 ];
 type Intent = (typeof INTENTS)[number];
 const intentIndex = (id: string) => INTENTS.findIndex((i) => i.id === id);
@@ -48,6 +54,8 @@ interface AppTarget {
 
 const defaultDir = (typeId: string) => {
   if (typeId === "smart-contract") return "contracts";
+  if (typeId === "solana-program") return "programs";
+  if (typeId === "mobile-expo") return "apps/mobile";
   if (typeId.startsWith("backend")) return "apps/api";
   if (typeId === "frontend-backoffice") return "apps/admin";
   return "apps/web";
@@ -163,7 +171,7 @@ export function SkillsCatalog() {
       {/* Step 1: mau bikin apa (multi-select) */}
       <section className="flex flex-col gap-3">
         <StepHeader n={1} title="Mau bikin apa?" hint="Boleh pilih lebih dari satu — otomatis jadi monorepo." />
-        <div className="grid @3xl/main:grid-cols-5 @lg/main:grid-cols-3 grid-cols-1 gap-2">
+        <div className="grid @3xl/main:grid-cols-3 @5xl/main:grid-cols-6 @lg/main:grid-cols-2 grid-cols-1 gap-2">
           {INTENTS.map((intent) => {
             const isSelected = targets.some((t) => t.intentId === intent.id);
             return (
