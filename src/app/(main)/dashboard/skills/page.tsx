@@ -6,8 +6,7 @@ export default function Page() {
       <div>
         <h1 className="font-semibold text-2xl tracking-tight">Skills Catalog</h1>
         <p className="text-muted-foreground text-sm">
-          Tiga langkah: pilih bahasa, jenis project, lalu centang teknologi — copy satu perintah, jalankan di project
-          kamu.
+          Pilih struktur repo, susun app-mu (boleh beda bahasa per app), centang teknologinya — lalu copy perintahnya.
         </p>
       </div>
       <SkillsCatalog />
