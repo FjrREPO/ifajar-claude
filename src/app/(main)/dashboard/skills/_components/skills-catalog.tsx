@@ -2,19 +2,39 @@
 
 import { useState } from "react";
 
-import { Badge } from "@/components/ui/badge";
+import { Check } from "lucide-react";
+
 import { Button } from "@/components/ui/button";
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from "@/components/ui/card";
-import { Checkbox } from "@/components/ui/checkbox";
 import { Input } from "@/components/ui/input";
-import { Label } from "@/components/ui/label";
-import { installCommand, type ProjectType, projectTypes, skills } from "@/data/skills";
+import { installCommand, type ProjectType, projectTypes, type SkillCategory, skills } from "@/data/skills";
 import { cn } from "@/lib/utils";
 
 import { CopyCommand } from "./copy-command";
 
 const skillById = new Map(skills.map((s) => [s.id, s]));
 const recommendedIds = (type: ProjectType) => new Set(type.options.filter((o) => o.recommended).map((o) => o.id));
+const CATEGORY_ORDER: SkillCategory[] = ["Frontend", "Animation", "Web3", "Backend", "Testing", "DevOps"];
+
+function TechIcon({ slug, name }: { slug?: string; name: string }) {
+  const [failed, setFailed] = useState(false);
+  return (
+    <span className="flex size-8 shrink-0 items-center justify-center rounded-md bg-white ring-1 ring-border">
+      {slug && !failed ? (
+        // ponytail: logo dari CDN simple-icons; kalau slug tidak ada, fallback huruf
+        <img
+          src={`https://cdn.simpleicons.org/${slug}`}
+          alt=""
+          className="size-5"
+          loading="lazy"
+          onError={() => setFailed(true)}
+        />
+      ) : (
+        <span className="font-bold text-muted-foreground text-sm">{name[0]}</span>
+      )}
+    </span>
+  );
+}
 
 export function SkillsCatalog() {
   const [type, setType] = useState(projectTypes[0]);
@@ -39,6 +59,11 @@ export function SkillsCatalog() {
   const targetDir = monorepo ? dir.trim() || undefined : undefined;
   const selectedIds = type.options.map((o) => o.id).filter((id) => selected.has(id));
   const command = installCommand([type.baseSkill, ...selectedIds], targetDir);
+
+  const groups = CATEGORY_ORDER.map((category) => ({
+    category,
+    options: type.options.filter((o) => skillById.get(o.id)?.category === category),
+  })).filter((g) => g.options.length > 0);
 
   return (
     <div className="flex flex-col gap-4 md:gap-6">
@@ -83,7 +108,7 @@ export function SkillsCatalog() {
                 aria-label="Target package directory"
               />
             )}
-            <p className="text-muted-foreground w-full text-xs">
+            <p className="w-full text-muted-foreground text-xs">
               {monorepo
                 ? `Skill ditulis ke ${targetDir ?? "<dir>"}/.claude/skills/ — hanya aktif untuk package itu.`
                 : "Skill ditulis ke .claude/skills/ di root project."}
@@ -92,42 +117,52 @@ export function SkillsCatalog() {
         </CardContent>
       </Card>
 
-      <div className="grid gap-4 @xl/main:grid-cols-2 @5xl/main:grid-cols-3">
-        {type.options.map(({ id, recommended }) => {
-          const skill = skillById.get(id);
-          if (!skill) return null;
-          const isSelected = selected.has(id);
-          return (
-            <Card key={id} className={cn("py-0", isSelected && "border-primary ring-primary/40 ring-1")}>
-              <Label className="flex h-full cursor-pointer flex-col items-stretch gap-4 py-6 font-normal">
-                <CardHeader className="w-full">
-                  <div className="flex items-start justify-between gap-2">
-                    <CardTitle className="text-base">{skill.name}</CardTitle>
-                    <Checkbox checked={isSelected} onCheckedChange={() => toggle(id)} />
-                  </div>
-                  <div className="flex flex-wrap gap-1.5">
-                    <Badge variant="secondary">{skill.category}</Badge>
-                    {recommended && <Badge>Recommended</Badge>}
-                  </div>
-                  <CardDescription>{skill.description}</CardDescription>
-                </CardHeader>
-                <CardContent className="mt-auto flex w-full flex-wrap gap-1.5">
-                  {skill.stack.map((item) => (
-                    <Badge key={item} variant="outline">
-                      {item}
-                    </Badge>
-                  ))}
-                </CardContent>
-              </Label>
-            </Card>
-          );
-        })}
-      </div>
+      {groups.map(({ category, options }) => (
+        <div key={category} className="flex flex-col gap-2">
+          <h3 className="font-medium text-muted-foreground text-xs uppercase tracking-wide">{category}</h3>
+          <div className="grid @3xl/main:grid-cols-3 @5xl/main:grid-cols-4 @lg/main:grid-cols-2 grid-cols-1 gap-2">
+            {options.map(({ id, recommended }) => {
+              const skill = skillById.get(id);
+              if (!skill) return null;
+              const isSelected = selected.has(id);
+              return (
+                <button
+                  key={id}
+                  type="button"
+                  aria-pressed={isSelected}
+                  title={skill.description}
+                  onClick={() => toggle(id)}
+                  className={cn(
+                    "flex items-center gap-2.5 rounded-lg border p-2 text-left transition-colors hover:bg-accent/50",
+                    isSelected && "border-primary bg-primary/5",
+                  )}
+                >
+                  <TechIcon slug={skill.icon} name={skill.name} />
+                  <span className="flex-1 truncate font-medium text-sm">{skill.name}</span>
+                  {recommended && (
+                    <span role="img" className="text-amber-500" title="Recommended" aria-label="Recommended">
+                      ★
+                    </span>
+                  )}
+                  <span
+                    className={cn(
+                      "flex size-4 shrink-0 items-center justify-center rounded-sm border border-muted-foreground/40",
+                      isSelected && "border-primary bg-primary text-primary-foreground",
+                    )}
+                  >
+                    {isSelected && <Check className="size-3" />}
+                  </span>
+                </button>
+              );
+            })}
+          </div>
+        </div>
+      ))}
 
       <div className="sticky bottom-4 z-10">
         <Card className="bg-card/95 py-3 shadow-lg backdrop-blur">
           <CardContent className="flex flex-wrap items-center gap-3 px-4">
-            <p className="text-sm font-medium whitespace-nowrap">
+            <p className="whitespace-nowrap font-medium text-sm">
               {type.name} + {selectedIds.length} skill
             </p>
             <div className="min-w-64 flex-1">
