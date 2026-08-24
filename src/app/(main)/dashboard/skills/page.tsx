@@ -6,7 +6,7 @@ export default function Page() {
       <div>
         <h1 className="text-2xl font-semibold tracking-tight">Skills Catalog</h1>
         <p className="text-muted-foreground text-sm">
-          Pilih skill untuk project kamu — rekomendasi per preset sudah tercentang, sisanya tinggal centang sendiri.
+          Pilih jenis project, lalu centang teknologi yang dipakai — rekomendasi sudah tercentang.
         </p>
       </div>
       <SkillsCatalog />

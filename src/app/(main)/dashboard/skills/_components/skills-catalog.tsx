@@ -8,25 +8,23 @@ import { Card, CardContent, CardDescription, CardHeader, CardTitle } from "@/com
 import { Checkbox } from "@/components/ui/checkbox";
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
-import { installCommand, type Preset, presets, skills } from "@/data/skills";
+import { installCommand, type ProjectType, projectTypes, skills } from "@/data/skills";
 import { cn } from "@/lib/utils";
 
 import { CopyCommand } from "./copy-command";
 
-const recommendedIds = (preset: Preset) => new Set(preset.skills.filter((s) => s.recommended).map((s) => s.id));
+const skillById = new Map(skills.map((s) => [s.id, s]));
+const recommendedIds = (type: ProjectType) => new Set(type.options.filter((o) => o.recommended).map((o) => o.id));
 
 export function SkillsCatalog() {
-  const [selected, setSelected] = useState<Set<string>>(() => recommendedIds(presets[0]));
-  const [presetId, setPresetId] = useState<string | null>(presets[0].id);
+  const [type, setType] = useState(projectTypes[0]);
+  const [selected, setSelected] = useState<Set<string>>(() => recommendedIds(projectTypes[0]));
   const [monorepo, setMonorepo] = useState(false);
   const [dir, setDir] = useState("apps/web");
 
-  const preset = presets.find((p) => p.id === presetId);
-  const recommended = preset ? recommendedIds(preset) : new Set<string>();
-
-  const applyPreset = (p: Preset) => {
-    setPresetId(p.id);
-    setSelected(recommendedIds(p));
+  const selectType = (t: ProjectType) => {
+    setType(t);
+    setSelected(recommendedIds(t));
   };
 
   const toggle = (id: string) => {
@@ -39,32 +37,36 @@ export function SkillsCatalog() {
   };
 
   const targetDir = monorepo ? dir.trim() || undefined : undefined;
-  const selectedIds = skills.map((s) => s.id).filter((id) => selected.has(id));
+  const selectedIds = type.options.map((o) => o.id).filter((id) => selected.has(id));
+  const command = installCommand([type.baseSkill, ...selectedIds], targetDir);
 
   return (
     <div className="flex flex-col gap-4 md:gap-6">
       <Card>
         <CardHeader>
-          <CardTitle>Mulai dari preset</CardTitle>
+          <CardTitle>Jenis project</CardTitle>
           <CardDescription>
-            1. Pilih preset atau centang skill langsung di bawah · 2. Tentukan target project · 3. Copy perintahnya,
-            jalankan di terminal project kamu.
+            1. Pilih jenis project · 2. Centang teknologi yang dipakai · 3. Copy perintahnya, jalankan di terminal
+            project kamu.
           </CardDescription>
         </CardHeader>
         <CardContent className="flex flex-col gap-3">
           <div className="flex flex-wrap gap-2">
-            {presets.map((p) => (
+            {projectTypes.map((t) => (
               <Button
-                key={p.id}
+                key={t.id}
                 size="sm"
-                variant={p.id === presetId ? "default" : "outline"}
-                onClick={() => applyPreset(p)}
+                variant={t.id === type.id ? "default" : "outline"}
+                onClick={() => selectType(t)}
               >
-                {p.name}
+                {t.name}
               </Button>
             ))}
           </div>
-          {preset && <p className="text-muted-foreground text-sm">{preset.description}</p>}
+          <p className="text-muted-foreground text-sm">
+            {type.description} Skill dasar <code className="font-mono text-xs">{type.baseSkill}</code> selalu ikut
+            terpasang.
+          </p>
           <div className="flex flex-wrap items-center gap-2 border-t pt-3">
             <Button size="sm" variant={monorepo ? "outline" : "default"} onClick={() => setMonorepo(false)}>
               Single repo
@@ -91,19 +93,21 @@ export function SkillsCatalog() {
       </Card>
 
       <div className="grid gap-4 @xl/main:grid-cols-2 @5xl/main:grid-cols-3">
-        {skills.map((skill) => {
-          const isSelected = selected.has(skill.id);
+        {type.options.map(({ id, recommended }) => {
+          const skill = skillById.get(id);
+          if (!skill) return null;
+          const isSelected = selected.has(id);
           return (
-            <Card key={skill.id} className={cn("py-0", isSelected && "border-primary ring-primary/40 ring-1")}>
+            <Card key={id} className={cn("py-0", isSelected && "border-primary ring-primary/40 ring-1")}>
               <Label className="flex h-full cursor-pointer flex-col items-stretch gap-4 py-6 font-normal">
                 <CardHeader className="w-full">
                   <div className="flex items-start justify-between gap-2">
                     <CardTitle className="text-base">{skill.name}</CardTitle>
-                    <Checkbox checked={isSelected} onCheckedChange={() => toggle(skill.id)} />
+                    <Checkbox checked={isSelected} onCheckedChange={() => toggle(id)} />
                   </div>
                   <div className="flex flex-wrap gap-1.5">
                     <Badge variant="secondary">{skill.category}</Badge>
-                    {recommended.has(skill.id) && <Badge>Recommended</Badge>}
+                    {recommended && <Badge>Recommended</Badge>}
                   </div>
                   <CardDescription>{skill.description}</CardDescription>
                 </CardHeader>
@@ -120,28 +124,21 @@ export function SkillsCatalog() {
         })}
       </div>
 
-      {selectedIds.length > 0 && (
-        <div className="sticky bottom-4 z-10">
-          <Card className="bg-card/95 py-3 shadow-lg backdrop-blur">
-            <CardContent className="flex flex-wrap items-center gap-3 px-4">
-              <p className="text-sm font-medium whitespace-nowrap">{selectedIds.length} skill dipilih</p>
-              <div className="min-w-64 flex-1">
-                <CopyCommand command={installCommand(selectedIds, targetDir)} />
-              </div>
-              <Button
-                variant="ghost"
-                size="sm"
-                onClick={() => {
-                  setSelected(new Set());
-                  setPresetId(null);
-                }}
-              >
-                Bersihkan
-              </Button>
-            </CardContent>
-          </Card>
-        </div>
-      )}
+      <div className="sticky bottom-4 z-10">
+        <Card className="bg-card/95 py-3 shadow-lg backdrop-blur">
+          <CardContent className="flex flex-wrap items-center gap-3 px-4">
+            <p className="text-sm font-medium whitespace-nowrap">
+              {type.name} + {selectedIds.length} skill
+            </p>
+            <div className="min-w-64 flex-1">
+              <CopyCommand command={command} />
+            </div>
+            <Button variant="ghost" size="sm" onClick={() => setSelected(recommendedIds(type))}>
+              Reset rekomendasi
+            </Button>
+          </CardContent>
+        </Card>
+      </div>
     </div>
   );
 }
