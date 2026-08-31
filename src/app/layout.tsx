@@ -19,6 +19,12 @@ export const metadata: Metadata = {
     template: `%s | ${APP_CONFIG.name}`,
   },
   description: APP_CONFIG.meta.description,
+  applicationName: APP_CONFIG.name,
+  keywords: APP_CONFIG.meta.keywords,
+  authors: [{ name: APP_CONFIG.author.name, url: APP_CONFIG.author.url }],
+  creator: APP_CONFIG.author.name,
+  publisher: APP_CONFIG.author.name,
+  category: "technology",
   alternates: { canonical: "/" },
   openGraph: {
     type: "website",
@@ -32,6 +38,7 @@ export const metadata: Metadata = {
     card: "summary_large_image",
     title: APP_CONFIG.meta.title,
     description: APP_CONFIG.meta.description,
+    creator: `@${APP_CONFIG.author.name}`,
   },
   robots: { index: true, follow: true },
 };
